@@ -1,0 +1,127 @@
+{
+  "entities": {
+    "UserPrivate": {
+      "title": "UserPrivate",
+      "description": "Private user account and PII isolated from public social profiles.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "format": "email", "maxLength": 254 },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "gpsPrecision": { "type": "string", "enum": ["exact", "neighborhood", "ghost"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "displayName", "gpsPrecision", "createdAt", "updatedAt"]
+    },
+    "PublicProfile": {
+      "title": "PublicProfile",
+      "description": "Publicly discoverable friend profile with live GPS coordinates, hobbies, and lifestyle.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "avatarUrl": { "type": "string", "maxLength": 500 },
+        "bio": { "type": "string", "maxLength": 220 },
+        "lifestyle": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "hobbies": { "type": "array", "description": "Up to 8 hobbies" },
+        "lat": { "type": "number" },
+        "lng": { "type": "number" },
+        "locationLabel": { "type": "string", "maxLength": 80 },
+        "weatherTag": { "type": "string", "maxLength": 40 },
+        "moodTag": { "type": "string", "maxLength": 40 },
+        "sharingGps": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "lifestyle", "hobbies", "lat", "lng", "locationLabel", "sharingGps", "createdAt", "updatedAt"]
+    },
+    "Friendship": {
+      "title": "Friendship",
+      "description": "Friend connection between two users.",
+      "type": "object",
+      "properties": {
+        "requesterId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "targetId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "participantIds": { "type": "array", "description": "Exactly 2 participant UIDs" },
+        "status": { "type": "string", "enum": ["pending", "accepted"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["requesterId", "targetId", "participantIds", "status", "createdAt", "updatedAt"]
+    },
+    "Moment": {
+      "title": "Moment",
+      "description": "Instant pic shared on the live map and moments feed with filter, stickers, caption, location, weather, and mood tags.",
+      "type": "object",
+      "properties": {
+        "authorId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "authorName": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "authorAvatar": { "type": "string", "maxLength": 500 },
+        "imageUrl": { "type": "string", "minLength": 1, "maxLength": 180000 },
+        "caption": { "type": "string", "maxLength": 240 },
+        "filterName": { "type": "string", "maxLength": 32 },
+        "stickers": { "type": "array", "description": "Up to 6 sticker labels" },
+        "locationTag": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "weatherTag": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "moodTag": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "lat": { "type": "number" },
+        "lng": { "type": "number" },
+        "visibility": { "type": "string", "enum": ["public", "friends"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["authorId", "authorName", "imageUrl", "caption", "filterName", "stickers", "locationTag", "weatherTag", "moodTag", "lat", "lng", "visibility", "createdAt"]
+    },
+    "Chat": {
+      "title": "Chat",
+      "description": "1-on-1 chat thread between two friends.",
+      "type": "object",
+      "properties": {
+        "participantIds": { "type": "array", "description": "Exactly 2 participant UIDs" },
+        "lastMessage": { "type": "string", "maxLength": 240 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["participantIds", "lastMessage", "createdAt", "updatedAt"]
+    },
+    "ChatMessage": {
+      "title": "ChatMessage",
+      "description": "Individual message inside a 1-on-1 chat thread.",
+      "type": "object",
+      "properties": {
+        "senderId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "senderName": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "text": { "type": "string", "minLength": 1, "maxLength": 1000 },
+        "kind": { "type": "string", "enum": ["text", "moment", "gps"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["senderId", "senderName", "text", "kind", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserPrivate" },
+      "description": "Owner-only private user PII and GPS privacy settings."
+    },
+    "/publicProfiles/{userId}": {
+      "schema": { "$ref": "#/entities/PublicProfile" },
+      "description": "Publicly discoverable nearby profiles with hobbies, lifestyle, and opted-in GPS coordinates."
+    },
+    "/friendships/{friendshipId}": {
+      "schema": { "$ref": "#/entities/Friendship" },
+      "description": "Friend connections scoped to participantIds."
+    },
+    "/moments/{momentId}": {
+      "schema": { "$ref": "#/entities/Moment" },
+      "description": "Shared instant pics pinned to live GPS map coordinates."
+    },
+    "/chats/{chatId}": {
+      "schema": { "$ref": "#/entities/Chat" },
+      "description": "Chat room metadata restricted to its two participants."
+    },
+    "/chats/{chatId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/ChatMessage" },
+      "description": "Messages inside a chat room, gated by parent chat membership."
+    }
+  }
+}

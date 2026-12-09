@@ -1,0 +1,12 @@
+{
+  "name": "Roamline — Live GPS Friends & Instant Moments",
+  "description": "Share your live GPS, discover nearby friends who share your hobbies and lifestyle, chat, video call, drop filtered instant pics with location, weather, and mood tags, and explore local hangout spots.",
+  "requestFramePermissions": [
+    "camera",
+    "microphone",
+    "geolocation"
+  ],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

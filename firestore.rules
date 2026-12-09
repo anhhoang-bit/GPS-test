@@ -1,0 +1,244 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core Primitives
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidUserPrivate(data) {
+      return data.keys().hasAll(['uid', 'email', 'displayName', 'gpsPrecision', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'displayName', 'gpsPrecision', 'createdAt', 'updatedAt'])
+        && data.uid == request.auth.uid
+        && isValidId(data.uid)
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 254
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 60
+        && data.gpsPrecision in ['exact', 'neighborhood', 'ghost']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPublicProfile(data) {
+      return data.keys().hasAll(['uid', 'displayName', 'lifestyle', 'hobbies', 'lat', 'lng', 'locationLabel', 'sharingGps', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'avatarUrl', 'bio', 'lifestyle', 'hobbies', 'lat', 'lng', 'locationLabel', 'weatherTag', 'moodTag', 'sharingGps', 'createdAt', 'updatedAt'])
+        && data.uid == request.auth.uid
+        && isValidId(data.uid)
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 60
+        && (!('avatarUrl' in data) || (data.avatarUrl is string && data.avatarUrl.size() <= 500))
+        && (!('bio' in data) || (data.bio is string && data.bio.size() <= 220))
+        && data.lifestyle is string && data.lifestyle.size() >= 1 && data.lifestyle.size() <= 40
+        && data.hobbies is list && data.hobbies.size() >= 1 && data.hobbies.size() <= 8 && data.hobbies[0] is string && data.hobbies[0].size() <= 40
+        && data.lat is number && data.lat >= -90 && data.lat <= 90
+        && data.lng is number && data.lng >= -180 && data.lng <= 180
+        && data.locationLabel is string && data.locationLabel.size() >= 1 && data.locationLabel.size() <= 80
+        && (!('weatherTag' in data) || (data.weatherTag is string && data.weatherTag.size() <= 40))
+        && (!('moodTag' in data) || (data.moodTag is string && data.moodTag.size() <= 40))
+        && data.sharingGps is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidFriendship(data) {
+      return data.keys().hasAll(['requesterId', 'targetId', 'participantIds', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['requesterId', 'targetId', 'participantIds', 'status', 'createdAt', 'updatedAt'])
+        && isValidId(data.requesterId)
+        && isValidId(data.targetId)
+        && data.requesterId != data.targetId
+        && data.participantIds is list && data.participantIds.size() == 2
+        && data.requesterId in data.participantIds
+        && data.targetId in data.participantIds
+        && data.status in ['pending', 'accepted']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidMoment(data) {
+      return data.keys().hasAll(['authorId', 'authorName', 'imageUrl', 'caption', 'filterName', 'stickers', 'locationTag', 'weatherTag', 'moodTag', 'lat', 'lng', 'visibility', 'createdAt'])
+        && data.keys().hasOnly(['authorId', 'authorName', 'authorAvatar', 'imageUrl', 'caption', 'filterName', 'stickers', 'locationTag', 'weatherTag', 'moodTag', 'lat', 'lng', 'visibility', 'createdAt'])
+        && data.authorId == request.auth.uid
+        && isValidId(data.authorId)
+        && data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 60
+        && (!('authorAvatar' in data) || (data.authorAvatar is string && data.authorAvatar.size() <= 500))
+        && data.imageUrl is string && data.imageUrl.size() >= 1 && data.imageUrl.size() <= 180000
+        && data.caption is string && data.caption.size() <= 240
+        && data.filterName is string && data.filterName.size() >= 1 && data.filterName.size() <= 32
+        && data.stickers is list && data.stickers.size() <= 6 && (data.stickers.size() == 0 || (data.stickers[0] is string && data.stickers[0].size() <= 40))
+        && data.locationTag is string && data.locationTag.size() >= 1 && data.locationTag.size() <= 80
+        && data.weatherTag is string && data.weatherTag.size() >= 1 && data.weatherTag.size() <= 40
+        && data.moodTag is string && data.moodTag.size() >= 1 && data.moodTag.size() <= 40
+        && data.lat is number && data.lat >= -90 && data.lat <= 90
+        && data.lng is number && data.lng >= -180 && data.lng <= 180
+        && data.visibility in ['public', 'friends']
+        && data.createdAt is timestamp;
+    }
+
+    function isValidChat(data) {
+      return data.keys().hasAll(['participantIds', 'lastMessage', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['participantIds', 'lastMessage', 'createdAt', 'updatedAt'])
+        && data.participantIds is list && data.participantIds.size() == 2
+        && data.participantIds[0] is string && isValidId(data.participantIds[0])
+        && data.participantIds[1] is string && isValidId(data.participantIds[1])
+        && data.participantIds[0] != data.participantIds[1]
+        && request.auth.uid in data.participantIds
+        && data.lastMessage is string && data.lastMessage.size() <= 240
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidChatMessage(data) {
+      return data.keys().hasAll(['senderId', 'senderName', 'text', 'kind', 'createdAt'])
+        && data.keys().hasOnly(['senderId', 'senderName', 'text', 'kind', 'createdAt'])
+        && data.senderId == request.auth.uid
+        && isValidId(data.senderId)
+        && data.senderName is string && data.senderName.size() >= 1 && data.senderName.size() <= 60
+        && data.text is string && data.text.size() >= 1 && data.text.size() <= 1000
+        && data.kind in ['text', 'moment', 'gps']
+        && data.createdAt is timestamp;
+    }
+
+    // 1. Private User PII (Owner-only)
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow create: if isVerified() && isOwner(userId) && isValidId(userId)
+        && isValidUserPrivate(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified() && isOwner(userId) && isValidId(userId)
+        && isValidUserPrivate(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'gpsPrecision', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    // 2. Public Discovery Profiles (Opt-in GPS)
+    match /publicProfiles/{userId} {
+      allow get: if isSignedIn() && isValidId(userId)
+        && (existing().sharingGps == true || request.auth.uid == userId);
+      allow list: if isSignedIn() && existing().sharingGps == true;
+      allow create: if isVerified() && isOwner(userId) && isValidId(userId)
+        && isValidPublicProfile(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified() && isOwner(userId) && isValidId(userId)
+        && isValidPublicProfile(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action: Update Profile & Hobbies
+          incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'avatarUrl', 'bio', 'lifestyle', 'hobbies', 'updatedAt']) ||
+          // Action: Live GPS & Status Check-in
+          incoming().diff(existing()).affectedKeys().hasOnly(['lat', 'lng', 'locationLabel', 'weatherTag', 'moodTag', 'sharingGps', 'updatedAt'])
+        );
+      allow delete: if false;
+    }
+
+    // 3. Friendships (Scoped to participantIds, Terminal State Locked)
+    match /friendships/{friendshipId} {
+      allow get: if isSignedIn() && isValidId(friendshipId)
+        && request.auth.uid in existing().participantIds;
+      allow list: if isSignedIn() && request.auth.uid in existing().participantIds;
+      allow create: if isVerified() && isValidId(friendshipId)
+        && isValidFriendship(incoming())
+        && incoming().requesterId == request.auth.uid
+        && incoming().status == 'pending'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified() && isValidId(friendshipId)
+        && isValidFriendship(incoming())
+        && existing().status == 'pending'
+        && incoming().requesterId == existing().requesterId
+        && incoming().targetId == existing().targetId
+        && incoming().participantIds == existing().participantIds
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action: Target accepts pending friendship (terminal state)
+          request.auth.uid == existing().targetId
+          && incoming().status == 'accepted'
+          && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+        );
+      allow delete: if isVerified() && isValidId(friendshipId)
+        && request.auth.uid in existing().participantIds;
+    }
+
+    // 4. Shared Instant Pic Moments
+    match /moments/{momentId} {
+      allow get: if isSignedIn() && isValidId(momentId)
+        && (existing().visibility == 'public' || existing().authorId == request.auth.uid);
+      allow list: if isSignedIn()
+        && (existing().visibility == 'public' || existing().authorId == request.auth.uid);
+      allow create: if isVerified() && isValidId(momentId)
+        && isValidMoment(incoming())
+        && incoming().createdAt == request.time;
+      allow update: if isVerified() && isValidId(momentId)
+        && isValidMoment(incoming())
+        && existing().authorId == request.auth.uid
+        && incoming().authorId == existing().authorId
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['caption', 'locationTag', 'weatherTag', 'moodTag', 'visibility']);
+      allow delete: if isVerified() && isValidId(momentId)
+        && existing().authorId == request.auth.uid;
+    }
+
+    // 5. Chats & Messages (Master Gate on parent chat membership)
+    match /chats/{chatId} {
+      allow get: if isSignedIn() && isValidId(chatId)
+        && request.auth.uid in existing().participantIds;
+      allow list: if isSignedIn() && request.auth.uid in existing().participantIds;
+      allow create: if isVerified() && isValidId(chatId)
+        && isValidChat(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified() && isValidId(chatId)
+        && isValidChat(incoming())
+        && request.auth.uid in existing().participantIds
+        && incoming().participantIds == existing().participantIds
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['lastMessage', 'updatedAt']);
+      allow delete: if false;
+
+      match /messages/{messageId} {
+        allow get: if isSignedIn() && isValidId(chatId) && isValidId(messageId)
+          && request.auth.uid in get(/databases/$(database)/documents/chats/$(chatId)).data.participantIds;
+        allow list: if isSignedIn() && isValidId(chatId)
+          && request.auth.uid in get(/databases/$(database)/documents/chats/$(chatId)).data.participantIds;
+        allow create: if isVerified() && isValidId(chatId) && isValidId(messageId)
+          && isValidChatMessage(incoming())
+          && incoming().createdAt == request.time
+          && exists(/databases/$(database)/documents/chats/$(chatId))
+          && request.auth.uid in get(/databases/$(database)/documents/chats/$(chatId)).data.participantIds;
+        allow update: if false;
+        allow delete: if false;
+      }
+    }
+  }
+}
